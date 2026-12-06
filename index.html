@@ -293,7 +293,7 @@ textarea:focus{outline:2px solid var(--gold);outline-offset:2px}
       <div class="fld"><label for="dName">Il tuo nome *</label><input class="inp" id="dName" type="text" maxlength="40" autocomplete="nickname"></div>
       <div class="fld"><label for="dFac">Fazione</label><select id="dFac"></select></div>
       <div class="fld"><label for="dWhy">Motivo del tiro *</label><select id="dWhy"></select></div>
-      <div class="fld" id="dOtherW" hidden><label for="dOther">Specifica il motivo *</label><input class="inp" id="dOther" type="text" maxlength="80"></div>
+      <div class="fld"><label for="dOther" id="dOtherL">Note</label><input class="inp" id="dOther" type="text" maxlength="70" placeholder="es. spareggio per la scelta del QG"></div>
       <p class="msg" id="dHint" style="margin-top:0"></p>
       <button class="big" id="dGo" style="width:100%">Tira</button>
       <div class="dice" id="dDice"></div>
@@ -569,14 +569,11 @@ $('pwSave').addEventListener('click',async()=>{const m=$('pwMsg'),np=[$('pw0').v
 
 /* ---- tiri di dado ---- */
 const MOTIVI=[
- {id:'sz',n:'Spareggio iniziale (Sessione zero)',h:'Chi ottiene il risultato più alto sceglie per primo il territorio iniziale (A, B o C).'},
- {id:'tc',n:'Spareggio per la fazione vincente del TC',h:'In caso di parità di Mosse Campagna. Al primo TC si decide a sorte.'},
- {id:'sp',n:'Spareggio generico',h:''},
+ {id:'d6',n:'Tiro D6 generico',h:'Scrivi nelle note il motivo del tiro (es. spareggio, Sessione zero, scelta del territorio iniziale).'},
  {id:'d3',n:'Mosse Campagna: tiro del D3',h:'Mosse Campagna disponibili = quelle totalizzate nel TC + D3.'},
  {id:'korda',n:'Carta: Tattiche di guerriglia di Severin Korda',h:'1–2: rimuovi il tuo segnalino · 3–4: il territorio rimane conteso · 5–6: rimuovi il segnalino nemico.'},
  {id:'julian',n:'Carta: Campi minati di Julian quattro dita',h:'4+: rimuovi il segnalino nemico appena collocato · 1–3: il territorio rimane conteso.'},
- {id:'bomb',n:'Carta: Bombardamento Orbitale (2D6)',h:'Due D6: il secondo viene ripetuto finché è diverso dal primo. I territori circostanti sono numerati da 1 a 6 partendo da quello superiore, in senso orario.'},
- {id:'altro',n:'Altro (specificare)',h:''}];
+ {id:'bomb',n:'Carta: Bombardamento Orbitale (2D6)',h:'Due D6: il secondo viene ripetuto finché è diverso dal primo. I territori circostanti sono numerati da 1 a 6 partendo da quello superiore, in senso orario.'}];
 const MOT=Object.fromEntries(MOTIVI.map(m=>[m.id,m]));
 function outcome(why,d){const v=d[0];
   if(why==='d3')return `D3 = ${Math.ceil(v/2)}`;
@@ -593,7 +590,7 @@ function renderDForm(){const n=dNames(),cur=ls.get('mv5-dfac')||'0';
   if(!$('dWhy').options.length)$('dWhy').innerHTML='<option value="">— scegli —</option>'+MOTIVI.map(m=>`<option value="${m.id}">${esc(m.n)}</option>`).join('');
   $('dFilter').innerHTML='<option value="">Tutti i tiri</option>'+MOTIVI.map(m=>`<option value="${m.id}"${m.id===DFILTER?' selected':''}>${esc(m.n)}</option>`).join('')}
 $('dName').value=ls.get('mv5-name')||'';
-$('dWhy').addEventListener('change',()=>{const w=$('dWhy').value;$('dOtherW').hidden=w!=='altro';$('dHint').textContent=(MOT[w]||{}).h||''});
+$('dWhy').addEventListener('change',()=>{const w=$('dWhy').value;$('dOtherL').textContent=w==='d6'?'Note (motivo del tiro) *':'Note';$('dHint').textContent=(MOT[w]||{}).h||''});
 $('dFac').addEventListener('change',()=>ls.set('mv5-dfac',$('dFac').value));
 $('dFilter').addEventListener('change',()=>{DFILTER=$('dFilter').value;renderTiri()});
 $('dGo').addEventListener('click',async()=>{
@@ -601,14 +598,14 @@ $('dGo').addEventListener('click',async()=>{
   out.className='dout';
   if(!name){out.className='dout bad';out.textContent='Scrivi il tuo nome.';$('dName').focus();return}
   if(!why){out.className='dout bad';out.textContent='Scegli il motivo del tiro.';return}
-  if(why==='altro'&&!other){out.className='dout bad';out.textContent='Specifica il motivo.';$('dOther').focus();return}
+  if(why==='d6'&&!other){out.className='dout bad';out.textContent='Per il tiro generico scrivi il motivo nelle note.';$('dOther').focus();return}
   if(Date.now()-lastRoll<3000){out.textContent='Attendi un istante prima di ritirare.';return}
   lastRoll=Date.now();ls.set('mv5-name',name);
   const a=1+rnd(6);let d=[a];if(why==='bomb'){let b;do{b=1+rnd(6)}while(b===a);d=[a,b]}
   const res=outcome(why,d),n=dNames();
   $('dDice').innerHTML=d.map(v=>dieHTML(v,f)).join('');$('dDice').querySelectorAll('.die').forEach(x=>x.classList.add('roll'));out.textContent='';
   const id='t'+Date.now().toString(36)+rnd(1e6).toString(36);
-  const data={name,f,fname:f?n[f-1]:'',why,whyText:why==='altro'?other:MOT[why].n,d,res,ts:serverTimestamp()};
+  const data={name,f,fname:f?n[f-1]:'',why,whyText:why==='d6'?'Tiro D6 · '+other:MOT[why].n+(other?' · '+other:''),d,res,ts:serverTimestamp()};
   try{await setDoc(doc(db,'tiri',id),data);setTimeout(()=>{out.textContent=res},450)}
   catch(e){out.className='dout bad';out.textContent='Tiro non registrato: '+e.message}
 });
