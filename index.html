@@ -212,7 +212,7 @@ textarea:focus{outline:2px solid var(--gold);outline-offset:2px}
         <button class="btn" id="zOut" aria-label="Riduci">−</button><button class="btn" id="zIn" aria-label="Ingrandisci">+</button>
         <select id="mHist" class="inp" style="width:auto;flex:1;min-width:180px" aria-label="Situazione da mostrare"><option value="">Situazione attuale</option></select>
       </div>
-      <div class="mapbox" id="mapbox"><svg id="mapsvg" viewBox="20 64 390 218" role="img" aria-label="Mappa di Medusa V"></svg></div>
+      <div class="mapbox" id="mapbox"><svg id="mapsvg" viewBox="4 64 406 218" role="img" aria-label="Mappa di Medusa V"></svg></div>
       <p class="msg" style="margin-top:8px">Tocca un territorio per vederne i dettagli.</p>
     </div>
     <div>
@@ -574,7 +574,7 @@ function paintMap(){
   /* QG assegnati: doppio bordo nel colore della fazione, interno tratteggiato */
   $('hqmarks').innerHTML=hqSet()?Object.keys(HQ).filter(id=>hqOwner(id)>0).map(id=>{const c=MAPD.cells.find(x=>x.id===id),col=hqOwner(id)===1?'#e9c64a':'#d4202c';
     const sc=k=>c.p.map(([x,y])=>`${(c.c[0]+(x-c.c[0])*k).toFixed(2)},${(c.c[1]+(y-c.c[1])*k).toFixed(2)}`).join(' ');
-    return `<polygon points="${sc(1)}" fill="none" stroke="${col}" stroke-width="2.2" stroke-linejoin="round"/><polygon points="${sc(.8)}" fill="none" stroke="${col}" stroke-width="1.4" stroke-dasharray="3.2 2.2" stroke-linejoin="round"/>`}).join(''):'';
+    return `<polygon points="${sc(.9)}" fill="none" stroke="${col}" stroke-opacity=".7" stroke-width=".9" stroke-linejoin="round"/><polygon points="${sc(.78)}" fill="none" stroke="${col}" stroke-opacity=".7" stroke-width=".8" stroke-dasharray="2.4 1.6" stroke-linejoin="round"/>`}).join(''):'';
 }
 function renderTally(){
   const n=namesNow(),cs=cellsNow();
