@@ -190,6 +190,7 @@ pre.out{white-space:pre-wrap;overflow-wrap:anywhere;background:#050606;border:1p
 .mgr{font:20px "EB Garamond",Georgia,serif;fill:#cef8db;fill-opacity:.85;pointer-events:none}
 .mhq{font:22px "Pirata One",UnifrakturMaguntia,serif;fill:#cef8db;fill-opacity:.9;pointer-events:none;text-anchor:middle}
 .mname{font-family:Orbitron,"Trebuchet MS",sans-serif;fill:#cef8db;pointer-events:none}
+.mapbox #hqmarks{pointer-events:none}
 .mnote{fill:var(--gold);stroke:#000;stroke-width:.4;pointer-events:none}
 :root{--f1:#e9c64a;--f2:#d4202c}
 .sw{display:inline-block;width:14px;height:14px;border:1px solid #cef8db;vertical-align:-2px;margin-right:6px}
@@ -558,7 +559,7 @@ function kindOf(id){if(HQ[id]&&isHQ(id))return 'Quartier Generale '+HQ[id]+(hqSe
   ${Object.entries(GRPOS).map(([g,p])=>`<text class="mgr" x="${p[0]}" y="${p[1]}">${g}</text>`).join('')}
   ${Object.entries(HQ).map(([id,l])=>{const c=MAPD.cells.find(x=>x.id===id);return `<text class="mhq" data-hq="${id}" x="${c.c[0]}" y="${c.c[1]+7}">${l}</text>`}).join('')}
   ${MAPD.texts.map((t,i)=>`<text class="mname" style="font-size:${t.fs}px;letter-spacing:${t.ls}px"><textPath href="#mt${i}" startOffset="50%" text-anchor="middle">${esc(t.t)}</textPath></text>`).join('')}
-  <g id="notes"></g>`;
+  <g id="hqmarks"></g><g id="notes"></g>`;
  s.addEventListener('click',e=>{const h=e.target.closest('.hex');if(!h)return;SELC=h.dataset.id;paintMap();renderCell()});
  $('zIn').onclick=()=>{Z=Math.min(3,Z+.5);s.style.setProperty('--z',Z)};
  $('zOut').onclick=()=>{Z=Math.max(1,Z-.5);s.style.setProperty('--z',Z)};
@@ -570,6 +571,10 @@ function paintMap(){
   $('notes').innerHTML=MAPD.cells.filter(c=>(cs[c.id]||{}).n).map(c=>`<circle class="mnote" cx="${c.c[0]-9}" cy="${c.c[1]-9}" r="2.2"/>`).join('');
   const n=namesNow();$('lg1').textContent=n[0];$('lg2').textContent=n[1];
   document.querySelectorAll('#mapsvg .mhq').forEach(t=>t.style.display=isHQ(t.dataset.hq)?'':'none');
+  /* QG assegnati: doppio bordo nel colore della fazione, interno tratteggiato */
+  $('hqmarks').innerHTML=hqSet()?Object.keys(HQ).filter(id=>hqOwner(id)>0).map(id=>{const c=MAPD.cells.find(x=>x.id===id),col=hqOwner(id)===1?'#e9c64a':'#d4202c';
+    const sc=k=>c.p.map(([x,y])=>`${(c.c[0]+(x-c.c[0])*k).toFixed(2)},${(c.c[1]+(y-c.c[1])*k).toFixed(2)}`).join(' ');
+    return `<polygon points="${sc(1)}" fill="none" stroke="${col}" stroke-width="2.2" stroke-linejoin="round"/><polygon points="${sc(.8)}" fill="none" stroke="${col}" stroke-width="1.4" stroke-dasharray="3.2 2.2" stroke-linejoin="round"/>`}).join(''):'';
 }
 function renderTally(){
   const n=namesNow(),cs=cellsNow();
