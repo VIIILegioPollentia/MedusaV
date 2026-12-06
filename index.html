@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Gestione campagna Medusa V</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=UnifrakturMaguntia&family=EB+Garamond:ital,wght@0,400;0,600;1,400&family=Inter:wght@400;500;600&family=Orbitron:wght@500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=UnifrakturMaguntia&family=EB+Garamond:ital,wght@0,400;0,600;1,400&family=Inter:wght@400;500;600&family=Orbitron:wght@500&family=Pirata+One&display=swap" rel="stylesheet">
 <style>
 /* VOICE everyday hobby tool with the Codex's grim gothic flavour
    IDEA the Codex page: starfield ground, parchment-gold frames, black cards with dotted borders, red legion seal
@@ -94,7 +94,7 @@ pre.out{white-space:pre-wrap;overflow-wrap:anywhere;background:#050606;border:1p
     <div class="box">
       <h2>La tua fazione</h2>
       <p class="msg">Scrivi la parola d’ordine della tua fazione: si aprono solo le tue carte. Quelle avversarie restano sigillate finché il master non le svela.</p>
-      <div class="fld"><label for="pPw">Parola d’ordine</label><input class="inp" id="pPw" type="password" autocomplete="off"></div>
+      <div class="fld"><label for="pPw">Parola d’ordine</label><div class="pw"><input class="inp" id="pPw" type="password" autocomplete="off"><button class="btn" type="button" id="pShow">Mostra</button></div></div>
       <label class="tog"><input type="checkbox" id="pRem"> Ricordala su questo dispositivo</label>
       <div class="row" style="margin-top:8px"><button class="big" id="pGo">Apri</button></div>
       <p class="msg" id="pMsg" style="margin-top:10px"></p>
@@ -130,9 +130,9 @@ pre.out{white-space:pre-wrap;overflow-wrap:anywhere;background:#050606;border:1p
 <section id="v-master">
   <div class="box" id="mLock" style="max-width:520px">
     <h2>Area master</h2>
-    <p class="msg">Riservata al master della campagna. Accedi con l’email e la password del tuo account master Firebase.</p>
+    <p class="msg">Riservata al sommo Inquisitore e master della campagna.</p>
     <div class="fld"><label for="mEmail">Email</label><input class="inp" id="mEmail" type="email" autocomplete="username"></div>
-    <div class="fld"><label for="mPw">Password</label><input class="inp" id="mPw" type="password" autocomplete="current-password"></div>
+    <div class="fld"><label for="mPw">Password</label><div class="pw"><input class="inp" id="mPw" type="password" autocomplete="current-password"><button class="btn" type="button" id="mShow">Mostra</button></div></div>
     <div class="row"><button class="big" id="mGo">Accedi</button><span class="msg" id="mMsg"></span></div>
   </div>
 
@@ -172,7 +172,7 @@ pre.out{white-space:pre-wrap;overflow-wrap:anywhere;background:#050606;border:1p
 .hex.sel{stroke:#fff;stroke-width:2.2;stroke-opacity:1}
 .mlab{font:5px "EB Garamond",Georgia,serif;fill:#000;fill-opacity:.75;pointer-events:none}
 .mgr{font:20px "EB Garamond",Georgia,serif;fill:#cef8db;fill-opacity:.85;pointer-events:none}
-.mhq{font:22px UnifrakturMaguntia,serif;fill:#cef8db;fill-opacity:.9;pointer-events:none;text-anchor:middle}
+.mhq{font:22px "Pirata One",UnifrakturMaguntia,serif;fill:#cef8db;fill-opacity:.9;pointer-events:none;text-anchor:middle}
 .mname{font-family:Orbitron,"Trebuchet MS",sans-serif;fill:#cef8db;pointer-events:none}
 .mnote{fill:var(--gold);stroke:#000;stroke-width:.4;pointer-events:none}
 :root{--f1:#e9c64a;--f2:#d4202c}
@@ -336,6 +336,7 @@ onSnapshot(query(collection(db,'estrazioni'),orderBy('ts','desc'),limit(20)),sna
 $('pSel').addEventListener('change',()=>{SEL=$('pSel').value;renderPlayer()});
 $('pGo').addEventListener('click',()=>{const pw=$('pPw').value;if($('pRem').checked&&pw)ls.set('mv5-pw',pw);else ls.del('mv5-pw');$('pMsg').textContent='Apertura…';renderPlayer()});
 $('pPw').addEventListener('keydown',e=>{if(e.key==='Enter')$('pGo').click()});
+$('pShow').addEventListener('click',()=>{const i=$('pPw'),b=$('pShow');i.type=i.type==='password'?'text':'password';b.textContent=i.type==='password'?'Mostra':'Nascondi'});
 setInterval(()=>{const d=DRAWS.find(x=>x.id===SEL);if(d&&!KEYS[d.id]&&ms(d.revealAt)&&ms(d.revealAt)<=Date.now())renderPlayer()},30000);
 
 /* ---- area master ---- */
@@ -346,6 +347,7 @@ $('mGo').addEventListener('click',async()=>{const m=$('mMsg');m.textContent='Acc
   catch(e){m.innerHTML='<span class="bad">Email o password errate.</span>'}});
 $('mPw').addEventListener('keydown',e=>{if(e.key==='Enter')$('mGo').click()});
 $('mOut').addEventListener('click',()=>signOut(auth));
+$('mShow').addEventListener('click',()=>{const i=$('mPw'),b=$('mShow');i.type=i.type==='password'?'text':'password';b.textContent=i.type==='password'?'Mostra':'Nascondi'});
 onAuthStateChanged(auth,async u=>{
   isMaster=false;V=null;$('pub').innerHTML='';
   if(!u){$('mLock').hidden=false;$('mArea').hidden=true;$('mapMaster').hidden=true;renderCell();return}
@@ -427,7 +429,7 @@ const MAPBG='data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAcFBQYFBAcG
 const HQ={b7:'A',f1:'B',c1:'C'},OBJ={a1:'ω',a3:'α',c5:'γ',e5:'β',g5:'δ'},MOUNT=['e7','e9','f4'];
 const GRPOS={'α':[197.6,101.35],'β':[168.22,208.35],'γ':[260.54,152.45],'δ':[290.34,260.52],'ω':[135.58,103.04]};
 const HIVE={b2:'Hive Alecto',b5:'Spazioporto di Deimos',d5:'Hive Euryales',d9:'Hive Tisiphone',e3:'Hive Perseus',g4:'Hive Stheno'};
-const hiveCard=id=>CARDS.find(c=>c.h===HIVE[id]);
+const hiveCard=id=>HIVE[id]?CARDS.find(c=>c.h===HIVE[id]):null;
 let MAP={cells:{},names:['Baluardo','Incursori']},HIST=[],VIEW='',SELC=null,Z=1;
 const cellsNow=()=>VIEW?(HIST.find(h=>h.id===VIEW)||{}).cells||{}:MAP.cells||{};
 const namesNow=()=>(VIEW?(HIST.find(h=>h.id===VIEW)||{}).names:MAP.names)||['Fazione 1','Fazione 2'];
