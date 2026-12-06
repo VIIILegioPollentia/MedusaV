@@ -467,7 +467,10 @@ setInterval(()=>{const d=DRAWS.find(x=>x.id===SEL);if(d&&!KEYS[d.id]&&ms(d.revea
 
 /* ---- area master ---- */
 const defV=()=>({tc:1,win:0,auto:true,nA:2,nB:3,names:['Baluardo','Incursori'],pw:['',''],decks:[['sbarco','sfond','terra','rocca'],['sbarco','sfond','terra','rocca']]});
-const saveV=()=>{clearTimeout(saveT);saveT=setTimeout(()=>setDoc(doc(db,'master','config'),V).catch(e=>{$('goMsg').className='bad';$('goMsg').textContent='Salvataggio non riuscito: '+e.message}),400)};
+/* Firestore non accetta liste dentro liste: i mazzi vengono salvati come d0 / d1 */
+const cfgOut=v=>{const o=Object.assign({},v);o.decks={d0:v.decks[0],d1:v.decks[1]};return o};
+const cfgIn=d=>{const o=Object.assign({},d);if(o.decks&&!Array.isArray(o.decks))o.decks=[o.decks.d0||[],o.decks.d1||[]];return o};
+const saveV=()=>{clearTimeout(saveT);saveT=setTimeout(()=>setDoc(doc(db,'master','config'),cfgOut(V)).catch(e=>{$('goMsg').className='bad';$('goMsg').textContent='Salvataggio non riuscito: '+e.message}),400)};
 $('mGo').addEventListener('click',async()=>{const m=$('mMsg');m.textContent='Accesso…';
   try{await signInWithEmailAndPassword(auth,$('mEmail').value.trim(),$('mPw').value);m.textContent='';$('mPw').value=''}
   catch(e){m.innerHTML='<span class="bad">Email o password errate.</span>'}});
@@ -477,7 +480,7 @@ $('mShow').addEventListener('click',()=>{const i=$('mPw'),b=$('mShow');i.type=i.
 onAuthStateChanged(auth,async u=>{
   isMaster=false;V=null;$('pub').innerHTML='';
   if(!u){$('mLock').hidden=false;$('mArea').hidden=true;$('mapMaster').hidden=true;$('eMaster').hidden=true;renderCell();renderEmis();if(typeof renderTiri==='function')renderTiri();return}
-  try{const s=await getDoc(doc(db,'master','config'));V=Object.assign(defV(),s.exists()?s.data():{});isMaster=true}
+  try{const s=await getDoc(doc(db,'master','config'));V=Object.assign(defV(),s.exists()?cfgIn(s.data()):{});isMaster=true}
   catch(e){$('mMsg').innerHTML='<span class="bad">Questo account non è il master della campagna.</span>';signOut(auth);return}
   $('mLock').hidden=true;$('mArea').hidden=false;$('mWho').textContent='Accesso come master: '+u.email;
   renderSet();renderDecks();renderLog();$('mapMaster').hidden=false;renderCell();syncDecks();renderHQ();renderPw();renderTiri();$('eMaster').hidden=false;renderEFac(0);renderEmis()});
@@ -563,7 +566,7 @@ $('pwSave').addEventListener('click',async()=>{const m=$('pwMsg'),np=[$('pw0').v
   if(normPw(np[0])===normPw(np[1])){m.className='bad';m.textContent='Le due fazioni devono avere parole d’ordine diverse.';return}
   const old=V.pw.slice();let tot={ok:0,ko:0};m.textContent='Salvataggio…';
   try{for(const i of [0,1])if(old[i]&&normPw(old[i])!==normPw(np[i])){m.textContent='Aggiornamento delle pesche precedenti…';const r=await rekey(i,old[i],np[i]);tot.ok+=r.ok;tot.ko+=r.ko}
-    V.pw=np;await setDoc(doc(db,'master','config'),V);
+    V.pw=np;await setDoc(doc(db,'master','config'),cfgOut(V));
     m.className='ok';m.textContent='Parole d’ordine salvate.'+(tot.ok?` Pergamene aggiornate: ${tot.ok}.`:'')+(tot.ko?` Non aggiornate: ${tot.ko}.`:'')}
   catch(e){m.className='bad';m.textContent='Errore: '+e.message}});
 
