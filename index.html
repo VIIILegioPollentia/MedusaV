@@ -95,7 +95,8 @@ pre.out{white-space:pre-wrap;overflow-wrap:anywhere;background:#050606;border:1p
       <h2>La tua fazione</h2>
       <p class="msg">Scrivi la parola d’ordine della tua fazione: si aprono solo le tue carte. Quelle avversarie restano sigillate finché il master non le svela.</p>
       <div class="fld"><label for="pPw">Parola d’ordine</label><div class="pw"><input class="inp" id="pPw" type="password" autocomplete="off"><button class="btn" type="button" id="pShow">Mostra</button></div></div>
-      <label class="tog"><input type="checkbox" id="pRem"> Ricordala su questo dispositivo</label>
+      <label class="tog"><input type="checkbox" id="pRem" checked> Ricordala su questo dispositivo</label>
+      <p class="msg" id="pSaved" hidden style="margin:4px 0 0">Parola d’ordine salvata: le nuove pesche si aprono da sole. <button class="btn" id="pForget" style="min-height:36px;margin-top:6px">Cambia o dimentica</button></p>
       <div class="row" style="margin-top:8px"><button class="big" id="pGo">Apri</button></div>
       <p class="msg" id="pMsg" style="margin-top:10px"></p>
       <div class="fld" style="margin-top:14px"><label for="pSel">Pesca</label><select id="pSel"></select></div>
@@ -149,6 +150,15 @@ pre.out{white-space:pre-wrap;overflow-wrap:anywhere;background:#050606;border:1p
       <div class="fld"><label for="nA" id="nAl">Carte</label><input class="inp" id="nA" type="number" min="0" max="10"></div>
       <div class="fld"><label for="nB" id="nBl">Carte</label><input class="inp" id="nB" type="number" min="0" max="10"></div>
       <div class="fld"><span class="lbl">Numero di carte</span><label class="tog"><input type="checkbox" id="auto"> Automatico (2, +1 al perdente)</label></div>
+    </div>
+    <div class="box" style="margin-bottom:20px"><h2>Sessione zero · Quartieri Generali</h2>
+      <p class="msg">Scegli il Quartier Generale di ciascuna fazione. Il QG scartato diventa un normale terreno aperto sulla mappa.</p>
+      <div class="set" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr))">
+        <div class="fld"><label for="hq1" id="hq1l">QG fazione 1</label><select id="hq1"></select></div>
+        <div class="fld"><label for="hq2" id="hq2l">QG fazione 2</label><select id="hq2"></select></div>
+        <div class="fld"><span class="lbl">&nbsp;</span><button class="btn" id="hqSave">Salva Quartieri Generali</button></div>
+      </div>
+      <p class="msg" id="hqMsg"></p>
     </div>
     <div class="two" id="decks"></div>
     <div class="row" style="margin:24px 0 8px"><button class="big" id="drawBtn">Pesca simultanea</button><span class="msg" id="goMsg">Le mani vengono cifrate con le parole d’ordine prima di essere salvate: nemmeno questa schermata le mostra.</span></div>
@@ -356,7 +366,11 @@ const app=initializeApp(FIREBASE_CONFIG),auth=getAuth(app),db=getFirestore(app);
 /* ---- vista giocatori ---- */
 let SEL=null;const KEYS={};
 let isMaster=false,V=null,saveT=null;
-const remPw=ls.get('mv5-pw');if(remPw){$('pPw').value=remPw;$('pRem').checked=true}
+const remPw=ls.get('mv5-pw');$('pRem').checked=ls.get('mv5-rem')!=='0';
+const showSaved=()=>{$('pSaved').hidden=!ls.get('mv5-pw')};
+if(remPw){$('pPw').value=remPw}showSaved();
+$('pRem').addEventListener('change',()=>{ls.set('mv5-rem',$('pRem').checked?'1':'0');if(!$('pRem').checked){ls.del('mv5-pw');showSaved()}});
+$('pForget').addEventListener('click',()=>{ls.del('mv5-pw');$('pPw').value='';showSaved();$('pPw').focus();renderPlayer()});
 async function fetchKeys(d){
   if(KEYS[d.id])return KEYS[d.id];
   const ra=ms(d.revealAt);if(ra==null||ra>Date.now())return null;
@@ -384,7 +398,7 @@ onSnapshot(query(collection(db,'estrazioni'),orderBy('ts','desc'),limit(20)),sna
   renderSel();renderPlayer();if(isMaster)renderLog()},
   e=>{$('netWarn').hidden=false;$('netWarn').textContent='Errore di lettura dal database: '+e.message});
 $('pSel').addEventListener('change',()=>{SEL=$('pSel').value;renderPlayer()});
-$('pGo').addEventListener('click',()=>{const pw=$('pPw').value;if($('pRem').checked&&pw)ls.set('mv5-pw',pw);else ls.del('mv5-pw');$('pMsg').textContent='Apertura…';renderPlayer()});
+$('pGo').addEventListener('click',()=>{const pw=$('pPw').value;if($('pRem').checked&&pw)ls.set('mv5-pw',pw);else ls.del('mv5-pw');showSaved();$('pMsg').textContent='Apertura…';renderPlayer()});
 $('pPw').addEventListener('keydown',e=>{if(e.key==='Enter')$('pGo').click()});
 $('pShow').addEventListener('click',()=>{const i=$('pPw'),b=$('pShow');i.type=i.type==='password'?'text':'password';b.textContent=i.type==='password'?'Mostra':'Nascondi'});
 setInterval(()=>{const d=DRAWS.find(x=>x.id===SEL);if(d&&!KEYS[d.id]&&ms(d.revealAt)&&ms(d.revealAt)<=Date.now())renderPlayer()},30000);
@@ -404,7 +418,7 @@ onAuthStateChanged(auth,async u=>{
   try{const s=await getDoc(doc(db,'master','config'));V=Object.assign(defV(),s.exists()?s.data():{});isMaster=true}
   catch(e){$('mMsg').innerHTML='<span class="bad">Questo account non è il master della campagna.</span>';signOut(auth);return}
   $('mLock').hidden=true;$('mArea').hidden=false;$('mWho').textContent='Accesso come master: '+u.email;
-  renderSet();renderDecks();renderLog();$('mapMaster').hidden=false;renderCell();syncDecks();$('eMaster').hidden=false;renderEFac(0);renderEmis()});
+  renderSet();renderDecks();renderLog();$('mapMaster').hidden=false;renderCell();syncDecks();renderHQ();$('eMaster').hidden=false;renderEFac(0);renderEmis()});
 
 function renderSet(){
   $('tc').value=V.tc;$('auto').checked=V.auto;
@@ -412,6 +426,7 @@ function renderSet(){
   if(V.auto){V.nA=V.win===0?2:3;V.nB=V.win===1?2:3}
   $('nA').value=V.nA;$('nB').value=V.nB;$('nA').disabled=$('nB').disabled=V.auto;
   $('nAl').textContent='Carte per '+V.names[0];$('nBl').textContent='Carte per '+V.names[1];
+  renderHQ();
 }
 function renderDecks(){
   $('decks').innerHTML=[0,1].map(f=>{const d=V.decks[f],o=V.decks[1-f];
@@ -526,7 +541,11 @@ let MAP={cells:{},names:['Baluardo','Incursori']},HIST=[],VIEW='',SELC=null,Z=1;
 const cellsNow=()=>VIEW?(HIST.find(h=>h.id===VIEW)||{}).cells||{}:MAP.cells||{};
 const namesNow=()=>(VIEW?(HIST.find(h=>h.id===VIEW)||{}).names:MAP.names)||['Fazione 1','Fazione 2'];
 const own=id=>(cellsNow()[id]||{}).o||0;
-function kindOf(id){if(HQ[id])return 'Quartier Generale '+HQ[id];if(OBJ[id])return 'Obiettivo '+OBJ[id];if(MOUNT.includes(id))return 'Catena montuosa';if(HIVE[id])return 'Città formicaio · '+HIVE[id];return 'Terreno aperto'}
+const hqNow=()=>(VIEW?(HIST.find(h=>h.id===VIEW)||{}).hq:MAP.hq)||{};
+const hqSet=()=>{const h=hqNow();return !!(h.f1&&h.f2)};
+function hqOwner(id){const h=hqNow();return h.f1===HQ[id]?1:h.f2===HQ[id]?2:0}
+const isHQ=id=>!!HQ[id]&&(!hqSet()||hqOwner(id)>0);
+function kindOf(id){if(HQ[id]&&isHQ(id))return 'Quartier Generale '+HQ[id]+(hqSet()?' · '+namesNow()[hqOwner(id)-1]:' (da assegnare nella Sessione zero)');if(OBJ[id])return 'Obiettivo '+OBJ[id];if(MOUNT.includes(id))return 'Catena montuosa';if(HIVE[id])return 'Città formicaio · '+HIVE[id];return 'Terreno aperto'}
 {
  const s=$('mapsvg');
  const poly=c=>c.p.map(q=>q.join(',')).join(' ');
@@ -535,7 +554,7 @@ function kindOf(id){if(HQ[id])return 'Quartier Generale '+HQ[id];if(OBJ[id])retu
   ${MAPD.cells.map(c=>`<polygon class="hex o0" data-id="${c.id}" points="${poly(c)}"><title>${c.id}</title></polygon>`).join('')}
   ${MAPD.cells.map(c=>`<text class="mlab" x="${c.l[0]}" y="${c.l[1]}">${c.id}</text>`).join('')}
   ${Object.entries(GRPOS).map(([g,p])=>`<text class="mgr" x="${p[0]}" y="${p[1]}">${g}</text>`).join('')}
-  ${Object.entries(HQ).map(([id,l])=>{const c=MAPD.cells.find(x=>x.id===id);return `<text class="mhq" x="${c.c[0]}" y="${c.c[1]+7}">${l}</text>`}).join('')}
+  ${Object.entries(HQ).map(([id,l])=>{const c=MAPD.cells.find(x=>x.id===id);return `<text class="mhq" data-hq="${id}" x="${c.c[0]}" y="${c.c[1]+7}">${l}</text>`}).join('')}
   ${MAPD.texts.map((t,i)=>`<text class="mname" style="font-size:${t.fs}px;letter-spacing:${t.ls}px"><textPath href="#mt${i}" startOffset="50%" text-anchor="middle">${esc(t.t)}</textPath></text>`).join('')}
   <g id="notes"></g>`;
  s.addEventListener('click',e=>{const h=e.target.closest('.hex');if(!h)return;SELC=h.dataset.id;paintMap();renderCell()});
@@ -548,13 +567,14 @@ function paintMap(){
   document.querySelectorAll('#mapsvg .hex').forEach(h=>{const o=(cs[h.dataset.id]||{}).o||0;h.setAttribute('class',`hex o${o}${h.dataset.id===SELC?' sel':''}`)});
   $('notes').innerHTML=MAPD.cells.filter(c=>(cs[c.id]||{}).n).map(c=>`<circle class="mnote" cx="${c.c[0]-9}" cy="${c.c[1]-9}" r="2.2"/>`).join('');
   const n=namesNow();$('lg1').textContent=n[0];$('lg2').textContent=n[1];
+  document.querySelectorAll('#mapsvg .mhq').forEach(t=>t.style.display=isHQ(t.dataset.hq)?'':'none');
 }
 function renderTally(){
   const n=namesNow(),cs=cellsNow();
   const row=f=>{const ids=MAPD.cells.map(c=>c.id).filter(id=>((cs[id]||{}).o||0)===f);
-    return `<tr><td>${esc(n[f-1])}</td><td>${ids.filter(i=>OBJ[i]).length}/5</td><td>${ids.filter(i=>HIVE[i]).length}/6</td><td>${ids.length}</td><td>${ids.filter(i=>HQ[i]).map(i=>HQ[i]).join(' ')||'–'}</td></tr>`};
+    return `<tr><td>${esc(n[f-1])}</td><td>${ids.filter(i=>OBJ[i]).length}/5</td><td>${ids.filter(i=>HIVE[i]).length}/6</td><td>${ids.length}</td></tr>`};
   const cont=MAPD.cells.filter(c=>((cs[c.id]||{}).o||0)===3).length;
-  $('tally').innerHTML=`<table class="tally"><thead><tr><th>Fazione</th><th>Obiettivi</th><th>Città</th><th>Territori</th><th>QG</th></tr></thead><tbody>${row(1)}${row(2)}</tbody></table><p class="msg" style="margin:8px 0 0">Territori contesi: ${cont}</p>`;
+  $('tally').innerHTML=`<table class="tally"><thead><tr><th>Fazione</th><th>Obiettivi</th><th>Città</th><th>Territori</th></tr></thead><tbody>${row(1)}${row(2)}</tbody></table><p class="msg" style="margin:8px 0 0">Territori contesi: ${cont}</p>`;
 }
 function renderCell(){
   const b=$('cellBox');if(!SELC){b.innerHTML='<h2>Territorio</h2><p class="msg">Nessun territorio selezionato.</p>';return}
@@ -586,10 +606,20 @@ $('cellBox').addEventListener('click',async e=>{const b=e.target.closest('button
   try{if(b.dataset.own)await writeCell(SELC,{o:+b.dataset.own});
       if(b.id==='cNoteSave'){await writeCell(SELC,{n:$('cNote').value.trim()});b.textContent='Salvata';setTimeout(()=>b.textContent='Salva nota',1500)}}
   catch(err){b.textContent='Errore: '+err.message}});
-$('snapBtn').addEventListener('click',async()=>{const m=$('snapMsg');
-  try{await setDoc(doc(db,'mappa_storico','tc'+V.tc),{id:'tc'+V.tc,tc:V.tc,cells:MAP.cells||{},names:V.names,ts:Date.now()});m.className='ok';m.textContent=`Situazione di fine Turno di Campagna ${V.tc} salvata.`}
+function renderHQ(){if(!V)return;const h=MAP.hq||{},opt=v=>['','A','B','C'].map(l=>`<option value="${l}"${l===(v||'')?' selected':''}>${l?'Quartier Generale '+l:'— da scegliere —'}</option>`).join('');
+  $('hq1').innerHTML=opt(h.f1);$('hq2').innerHTML=opt(h.f2);$('hq1l').textContent='QG di '+V.names[0];$('hq2l').textContent='QG di '+V.names[1];}
+$('hqSave').addEventListener('click',async()=>{const m=$('hqMsg'),a=$('hq1').value,b=$('hq2').value;m.className='msg';
+  if((a||b)&&(!a||!b)){m.className='bad';m.textContent='Scegli il QG di entrambe le fazioni (oppure lasciali entrambi vuoti per azzerare).';return}
+  if(a&&a===b){m.className='bad';m.textContent='Le due fazioni non possono avere lo stesso QG.';return}
+  const cells={};const HQL={A:'b7',B:'f1',C:'c1'};
+  if(a){cells[HQL[a]]=Object.assign({o:0,n:''},(MAP.cells||{})[HQL[a]],{o:1});cells[HQL[b]]=Object.assign({o:0,n:''},(MAP.cells||{})[HQL[b]],{o:2})}
+  try{await setDoc(doc(db,'mappa','stato'),{hq:{f1:a,f2:b},cells,names:V.names,ts:Date.now()},{merge:true});
+    m.className='ok';m.textContent=a?`Salvato: ${V.names[0]} in ${a}, ${V.names[1]} in ${b}. ${['A','B','C'].find(x=>x!==a&&x!==b)} diventa terreno aperto.`:'Scelta dei QG azzerata.'}
   catch(err){m.className='bad';m.textContent='Errore: '+err.message}});
-onSnapshot(doc(db,'mappa','stato'),s=>{MAP=Object.assign({cells:{},names:['Baluardo','Incursori']},s.exists()?s.data():{});paintMap();renderTally();renderCell()},
+$('snapBtn').addEventListener('click',async()=>{const m=$('snapMsg');
+  try{await setDoc(doc(db,'mappa_storico','tc'+V.tc),{id:'tc'+V.tc,tc:V.tc,cells:MAP.cells||{},hq:MAP.hq||{},names:V.names,ts:Date.now()});m.className='ok';m.textContent=`Situazione di fine Turno di Campagna ${V.tc} salvata.`}
+  catch(err){m.className='bad';m.textContent='Errore: '+err.message}});
+onSnapshot(doc(db,'mappa','stato'),s=>{MAP=Object.assign({cells:{},names:['Baluardo','Incursori']},s.exists()?s.data():{});paintMap();renderTally();renderCell();if(isMaster)renderHQ()},
   e=>{$('netWarn').hidden=false;$('netWarn').textContent='Errore di lettura della mappa: '+e.message});
 onSnapshot(query(collection(db,'mappa_storico'),orderBy('tc','asc')),s=>{HIST=s.docs.map(x=>x.data());
   $('mHist').innerHTML='<option value="">Situazione attuale</option>'+HIST.map(h=>`<option value="${esc(h.id)}"${h.id===VIEW?' selected':''}>Fine Turno di Campagna ${esc(h.tc)}</option>`).join('')},()=>{});
