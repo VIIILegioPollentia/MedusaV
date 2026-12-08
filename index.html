@@ -69,7 +69,8 @@ a.btn{color:var(--ink)}
 .ok{color:var(--mint);font-weight:600}.bad{color:#ff8a8a;font-weight:600}
 .tog{display:flex;align-items:center;gap:10px;min-height:40px;cursor:pointer;font-size:15px}
 .tog input{width:20px;height:20px;accent-color:var(--mint)}
-.seal{font:600 16px/1.3 "EB Garamond",Georgia,serif;letter-spacing:.04em;color:var(--gold)}
+.seal{font:600 16px/1.3 "EB Garamond",Georgia,serif;letter-spacing:.04em;color:var(--gold);overflow-wrap:anywhere}
+@media(max-width:600px){.seal{font-size:15px;letter-spacing:.02em}}
 pre.out{white-space:pre-wrap;overflow-wrap:anywhere;background:#050606;border:1px solid rgba(233,238,233,.15);padding:12px;font:14px/1.45 ui-monospace,Menlo,monospace;margin:10px 0}
 [hidden]{display:none!important}
 </style>
@@ -360,7 +361,10 @@ textarea:focus{outline:2px solid var(--gold);outline-offset:2px}
     <div class="box" id="gForm">
       <h2 id="gFormH">Registra una partita</h2>
       <div class="fld" id="gAW" hidden><label for="gA">Giocatore</label><select id="gA"></select></div>
-      <div class="fld"><label for="gB">Avversario</label><select id="gB"></select></div>
+      <label class="tog" style="margin-bottom:10px"><input type="checkbox" id="gDuo"> Partita 2 contro 2</label>
+      <div class="fld" id="gA2W" hidden><label for="gA2">Compagno di squadra</label><select id="gA2"></select></div>
+      <div class="fld"><label for="gB" id="gBl">Avversario</label><select id="gB"></select></div>
+      <div class="fld" id="gB2W" hidden><label for="gB2">Secondo avversario</label><select id="gB2"></select></div>
       <div class="fld"><span class="lbl" id="gWinL">Esito</span><div class="seg" id="gWin"><button type="button" data-w="a" aria-pressed="true">Vittoria</button><button type="button" data-w="d" aria-pressed="false">Pareggio</button><button type="button" data-w="b" aria-pressed="false">Sconfitta</button></div></div>
       <label class="tog"><input type="checkbox" id="gAlpha"> Missione a livello Alpha o senza Punti Vittoria</label>
       <div class="fld" id="gMarW"><label for="gMar">Margine di vittoria</label><select id="gMar"><option value="VS">Vittoria Sostanziale</option><option value="VC">Vittoria Schiacciante</option><option value="VT">Vittoria Totale!</option></select></div>
@@ -511,6 +515,7 @@ async function padOf(id,slot,rk){const b=await sha('pad|'+id+'|'+slot+'|'+rk);re
 async function sealFor(id,slot,cards,rk){return sealOf(await sha(['MEDUSA-V','v3',id,slot,sortIds(cards).join(','),rk].join('|')))}
 async function seal3(id,slot,cards,rk){const m=maskOf(cards)^await padOf(id,slot,rk);return {perg:[m>>8,m&255].map(x=>W[x].toUpperCase()).join('·'),seal:await sealFor(id,slot,cards,rk)}}
 async function openPerg(id,slot,perg,rk){const w=fromWords(perg);if(!w||w.length!==2)return null;const m=(w[0]*256+w[1])^await padOf(id,slot,rk);if(m>>CARDS.length)return null;const c=idsOf(m);return c}
+const sealHTML=x=>esc(x).split('·').join('·<wbr>');
 async function tryOpen(d,slot,rk){const f=d.f[slot];const c=await openPerg(d.id,slot,f.perg,rk);return c&&c.length===f.n&&await sealFor(d.id,slot,c,rk)===f.seal?c:null}
 
 /* ---------- carte ---------- */
@@ -568,7 +573,7 @@ async function renderPlayer(){
   for(let s=0;s<d.f.length;s++){const f=d.f[s];let cards=null,how='';
     if(keys&&keys[s]){cards=await tryOpen(d,s,keys[s]);if(cards)how='Svelata dal master · sigillo verificato'}
     if(!cards&&pw){cards=await tryOpen(d,s,await revealKey(pw,s,d.id));if(cards){how='Aperta con la tua parola d’ordine · sigillo verificato';mine++}}
-    html+=`<div class="hand"><h3>${esc(f.name)}</h3><div class="msg">${f.n} carte da un mazzo di ${f.deck} · Sigillo <span class="seal">${esc(f.seal)}</span></div>`+
+    html+=`<div class="hand"><h3>${esc(f.name)}</h3><div class="msg">${f.n} carte da un mazzo di ${f.deck} · Sigillo<br><span class="seal">${sealHTML(f.seal)}</span></div>`+
       (cards?`<p class="ok">${how}</p>${cardsHTML(cards)}`:`<div class="sealed"><img class="ficon" src="${FICON[s]||BOL}" alt="${s===0?'Ogryn':'Fauci'}"><span>Pergamena sigillata. Si apre con la parola d’ordine di questa fazione o allo svelamento del master.</span></div>`)+`</div>`}
   out.innerHTML=html;
   msg.textContent=pw&&!mine&&!keys?'La parola d’ordine non apre nessuna pergamena di questa pesca.':'';
@@ -721,7 +726,7 @@ async function setReveal(id,t){const v=t==null?null:Timestamp.fromMillis(t);awai
 function renderLog(){
   if(!isMaster)return;
   $('log').innerHTML=DRAWS.length?DRAWS.map(d=>{const ra=ms(d.revealAt),done=ra!=null&&ra<=Date.now();
-    return `<li><span class="t">${esc(label(d))}</span> <span class="msg">${esc(when(ms(d.ts)))}</span><br>${d.f.map(f=>`${esc(f.name)}: ${f.n}/${f.deck} · <span class="seal">${esc(f.seal)}</span>`).join('<br>')}
+    return `<li><span class="t">${esc(label(d))}</span> <span class="msg">${esc(when(ms(d.ts)))}</span><br>${d.f.map(f=>`${esc(f.name)}: ${f.n}/${f.deck} · <span class="seal">${sealHTML(f.seal)}</span>`).join('<br>')}
     <div class="msg" style="margin-top:6px">${done?'<span class="ok">Svelata '+esc(when(ra))+'</span>':ra?'Svelamento programmato: '+esc(when(ra)):'Coperta'}</div>
     <div class="sched">${done?`<button class="btn" data-hide="${esc(d.id)}">Copri di nuovo</button>`:`<button class="btn" data-now="${esc(d.id)}">Svela ora</button><input type="datetime-local" aria-label="Data e ora dello svelamento" id="at-${esc(d.id)}" value="${ra?localInput(ra):''}"><button class="btn" data-at="${esc(d.id)}">Programma</button>`}<button class="btn danger" data-del="${esc(d.id)}">Elimina</button></div></li>`}).join(''):'<li class="msg">Nessuna pesca ancora.</li>';
 }
@@ -843,7 +848,7 @@ $('myImg').addEventListener('change',async()=>{const P=myProf(),f=$('myImg').fil
   try{const img=await squareImg(f,192);await setDoc(doc(db,'avatari',P.pid),{img,ts:Date.now()});m.className='ok';m.textContent='Avatar aggiornato.'}
   catch(e){m.className='bad';m.textContent='Non riuscito: '+(e.message||'immagine non leggibile')}$('myImg').value=''});
 $('myDel').addEventListener('click',async()=>{const P=myProf(),m=$('myMsg');if(!P)return;try{await deleteDoc(doc(db,'avatari',P.pid));m.className='ok';m.textContent='Avatar tolto.'}catch(e){m.className='bad';m.textContent='Errore: '+e.message}});
-onSnapshot(collection(db,'avatari'),s=>{AVATARS={};s.docs.forEach(x=>AVATARS[x.id]=x.data());renderMy();renderStats();renderPBars();if(isMaster)renderPlayersMaster()},()=>{});
+onSnapshot(collection(db,'avatari'),s=>{AVATARS={};s.docs.forEach(x=>AVATARS[x.id]=x.data());renderMy();renderStats();if($('gLog'))renderPartite();renderPBars();if(isMaster)renderPlayersMaster()},()=>{});
 function whoHTML(){
   if(ME)return `<span class="pname">${avHTML(ME.pid,ME.name,ME.f,26)}Collegato come <b>${esc(ME.name)}</b> ${ftag(ME.f)}</span><button class="btn" data-plogout>Esci</button>`;
   if(isMaster){const mp=PLAYERS.find(p=>p.master);return `<span class="pname">${mp?avHTML(mp.pid,mp.name,mp.f,26):''}Collegato come <b>master</b>${mp?` · ${esc(mp.name)} ${mp.f?ftag(mp.f):'<span class="ftag2 f0">neutrale</span>'}`:''}</span><button class="btn" data-plogout>Esci</button>`}
@@ -864,11 +869,13 @@ function renderScore(){const tc=PUB.tc||1,L=PARTITE.filter(g=>g.tc===tc),n=pubNa
   for(const g of L){s[g.a.f]=(s[g.a.f]||0)+(g.mA||0);s[g.b.f]=(s[g.b.f]||0)+(g.mB||0)}
   const lead=s[1]===s[2]?'Parità':`In testa: ${esc(s[1]>s[2]?n[0]:n[1])}`;
   $('pScore').innerHTML=`<div><div class="n f1">${s[1]}</div><div class="lab">Mosse Campagna ${esc(n[0])}</div></div><div><div class="mid">Turno di Campagna ${esc(tc)}</div><div class="lab">${L.length} ${L.length===1?'partita':'partite'}</div><div class="lab" style="color:var(--ink);margin-top:6px">${lead}</div></div><div><div class="n f2">${s[2]}</div><div class="lab">Mosse Campagna ${esc(n[1])}</div></div>`}
+const sideName=(g,k)=>g[k+'2']&&g[k+'2'].pid?`${g[k].name} & ${g[k+'2'].name}`:g[k].name;
+const sideHTML=(g,k)=>[g[k],g[k+'2']].filter(x=>x&&x.pid).map(x=>`<span class="pname" style="gap:6px">${avHTML(x.pid,x.name,x.f,26)}${esc(x.name)}</span>`).join(' & ');
 const ESITO={VS:'Vittoria Sostanziale',VC:'Vittoria Schiacciante',VT:'Vittoria Totale!'};
-function gRow(g){const w=g.win==='d'?'Pareggio':`Vince ${esc(g.win==='a'?g.a.name:g.b.name)}${g.alpha?'':' · '+ESITO[g.margin]}`;
+function gRow(g){const w=g.win==='d'?'Pareggio':`Vince ${esc(sideName(g,g.win))}${g.alpha?'':' · '+ESITO[g.margin]}`;
   const vp=(g.vpA!=null||g.vpB!=null)?` · PV ${esc(g.vpA??'–')}–${esc(g.vpB??'–')}`:'';
   const mv=[g.mA?`${esc(facName(g.a.f))} +${g.mA}`:'',g.mB?`${esc(facName(g.b.f))} +${g.mB}`:''].filter(Boolean).join(' · ')||'Nessuna Mossa Campagna';
-  return `<li><div class="top"><span class="vs">${esc(g.a.name)} ${ftag(g.a.f)} &nbsp;vs&nbsp; ${esc(g.b.name)} ${ftag(g.b.f)}</span><time>TC ${esc(g.tc)} · ${esc(fmtTs(g.ts))}</time></div>
+  return `<li><div class="top"><span class="vs pname">${sideHTML(g,'a')} ${ftag(g.a.f)} <span style="margin:0 4px">vs</span> ${sideHTML(g,'b')} ${ftag(g.b.f)}${g.a2?' <span class="msg" style="font-size:13px">· 2 contro 2</span>':''}</span><time>TC ${esc(g.tc)} · ${esc(fmtTs(g.ts))}</time></div>
     <div>${w}${g.alpha?' · missione Alpha':''}</div><div class="det">${g.mission?esc(g.mission):'Missione non indicata'}${vp}</div><div class="mv">Mosse Campagna: ${mv}</div>
     ${isMaster?`<div class="row" style="margin-top:6px"><button class="btn" data-gedit="${esc(g._id)}" style="min-height:36px">Modifica</button><button class="btn danger" data-gdel="${esc(g._id)}" style="min-height:36px">Elimina</button></div>`:''}</li>`}
 function renderPartite(){
@@ -888,7 +895,7 @@ function renderStats(){if(!$('sBody'))return;
   for(const pr of PLAYERS)if(!pr.master||pr.f)P[pr.pid]={pid:pr.pid,name:pr.name,f:pr.f,g:0,w:0,d:0,l:0,mc:0};
   const add=(side,res,mc)=>{const pid=side.pid;if(!pid)return;const p=P[pid]||(P[pid]={pid,name:side.name,f:side.f,g:0,w:0,d:0,l:0,mc:0});
     const pr=PLAYERS.find(x=>x.pid===pid);if(pr){p.name=pr.name;p.f=pr.f}p.g++;p[res]++;p.mc+=mc||0};
-  for(const g of L){const ra=g.win==='d'?'d':g.win==='a'?'w':'l',rb=g.win==='d'?'d':g.win==='b'?'w':'l';add(g.a,ra,g.mA);add(g.b,rb,g.mB)}
+  for(const g of L){const ra=g.win==='d'?'d':g.win==='a'?'w':'l',rb=g.win==='d'?'d':g.win==='b'?'w':'l';add(g.a,ra,g.mA);add(g.b,rb,g.mB);if(g.a2)add(g.a2,ra,g.mA);if(g.b2)add(g.b2,rb,g.mB)}
   const R=Object.values(P).map(p=>Object.assign(p,{pct:p.w+p.l?p.w/(p.w+p.l):null,val:wilson(p.w,p.w+p.l)}));
   R.sort((a,b)=>a.name.localeCompare(b.name,'it'));
   const pc=v=>v==null?'–':Math.round(v*100)+'%';
@@ -902,23 +909,32 @@ function renderGForm(){
   $('gAW').hidden=!isMaster;$('gTCW').hidden=!isMaster;
   const optList=L=>'<option value="">— scegli —</option>'+L.map(p=>`<option value="${esc(p.pid)}">${esc(p.name)} (${esc(facName(p.f))})</option>`).join('');
   const fighters=PLAYERS.filter(p=>p.f===1||p.f===2);
-  const a=isMaster?$('gA').value:'',bsel=$('gB').value;
+  const a=isMaster?$('gA').value:'',bsel=$('gB').value,a2sel=$('gA2').value,b2sel=$('gB2').value,duo=$('gDuo').checked;
   if(isMaster){$('gA').innerHTML=optList(fighters);$('gA').value=a}
   const pa=isMaster?PLAYERS.find(p=>p.pid===$('gA').value):ME;
   $('gB').innerHTML=pa?optList(fighters.filter(p=>p.f!==pa.f)):'<option value="">— scegli prima il giocatore —</option>';
   if([...$('gB').options].some(o=>o.value===bsel))$('gB').value=bsel;
+  $('gA2W').hidden=$('gB2W').hidden=!duo;$('gBl').textContent=duo?'Primo avversario':'Avversario';
+  $('gA2').innerHTML=pa?optList(fighters.filter(p=>p.f===pa.f&&p.pid!==pa.pid)):'<option value="">— scegli prima il giocatore —</option>';
+  if([...$('gA2').options].some(o=>o.value===a2sel))$('gA2').value=a2sel;
+  $('gB2').innerHTML=pa?optList(fighters.filter(p=>p.f!==pa.f&&p.pid!==$('gB').value)):'<option value="">— scegli prima il giocatore —</option>';
+  if([...$('gB2').options].some(o=>o.value===b2sel))$('gB2').value=b2sel;
   $('gTCnote').textContent=`Turno di Campagna in corso: ${PUB.tc||1}. Lo avvia il master dall’Area master, alla fine di ogni turno.`;
-  $('gVAl').textContent=isMaster?'Punti vittoria del giocatore':'Punti vittoria tuoi';
+  $('gVAl').textContent=duo?(isMaster?'Punti vittoria della squadra del giocatore':'Punti vittoria della tua squadra'):isMaster?'Punti vittoria del giocatore':'Punti vittoria tuoi';
+  $('gVB').previousElementSibling.textContent=duo?'Punti vittoria degli avversari':'Punti vittoria avversario';
   if(isMaster&&!GEDIT&&(!$('gTC').value||$('gTC').dataset.pub!==String(PUB.tc||1))){$('gTC').value=PUB.tc||1;$('gTC').dataset.pub=String(PUB.tc||1)}
   gPreview()}
 function gPreview(){const alpha=$('gAlpha').checked;$('gMarW').hidden=GWIN==='d'||alpha;
   const [ma,mb]=movesFor(GWIN,$('gMar').value,alpha);const pa=isMaster?PLAYERS.find(p=>p.pid===$('gA').value):ME,pb=PLAYERS.find(p=>p.pid===$('gB').value);
-  $('gPrev').textContent=pa&&pb?`Mosse Campagna: ${pa.name} (${facName(pa.f)}) +${ma} · ${pb.name} (${facName(pb.f)}) +${mb}`:''}
+  const duo=$('gDuo').checked,pa2=duo&&PLAYERS.find(p=>p.pid===$('gA2').value),pb2=duo&&PLAYERS.find(p=>p.pid===$('gB2').value);
+  const nm=(x,y)=>y?`${x.name} & ${y.name}`:x.name;
+  $('gPrev').textContent=pa&&pb?`Mosse Campagna: ${nm(pa,pa2)} (${facName(pa.f)}) +${ma} · ${nm(pb,pb2)} (${facName(pb.f)}) +${mb}`+(duo?' · ogni giocatore della squadra le conta nelle proprie statistiche':''):''}
 $('gWin').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;GWIN=b.dataset.w;$('gWin').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));gPreview()});
-['gAlpha','gMar','gB'].forEach(i=>$(i).addEventListener('change',gPreview));
+['gAlpha','gMar','gA2','gB2'].forEach(i=>$(i).addEventListener('change',gPreview));
+['gB','gDuo'].forEach(i=>$(i).addEventListener('change',()=>renderGForm()));
 $('gA').addEventListener('change',()=>{renderGForm()});
 function resetGForm(){GEDIT=null;GWIN='a';$('gWin').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.w==='a'));$('gAlpha').checked=false;$('gMar').value='VS';
-  ['gMis','gVA','gVB','gB'].forEach(i=>$(i).value='');if(isMaster){$('gA').value='';$('gTC').value=PUB.tc||1}
+  ['gMis','gVA','gVB','gB','gA2','gB2'].forEach(i=>$(i).value='');$('gDuo').checked=false;if(isMaster){$('gA').value='';$('gTC').value=PUB.tc||1}
   $('gFormH').textContent='Registra una partita';$('gSave').textContent='Registra';$('gCancel').hidden=true;renderGForm()}
 $('gCancel').addEventListener('click',resetGForm);
 const numOrNull=v=>v===''?null:Math.max(0,Math.min(99999,parseInt(v)||0));
@@ -927,15 +943,19 @@ $('gSave').addEventListener('click',async()=>{const m=$('gMsg');m.className='msg
   if(!pa){m.className='bad';m.textContent=isMaster?'Scegli il giocatore.':'Accedi come giocatore.';return}
   if(!pb){m.className='bad';m.textContent='Scegli l’avversario.';return}
   if(pa.pid===pb.pid){m.className='bad';m.textContent='Il giocatore e l’avversario devono essere diversi.';return}
+  const duo=$('gDuo').checked,pa2=duo?PLAYERS.find(p=>p.pid===$('gA2').value):null,pb2=duo?PLAYERS.find(p=>p.pid===$('gB2').value):null;
+  if(duo&&(!pa2||!pb2)){m.className='bad';m.textContent=!pa2?'Scegli il compagno di squadra.':'Scegli il secondo avversario.';return}
+  if(duo&&(new Set([pa.pid,pa2.pid,pb.pid,pb2.pid]).size<4||pa2.f!==pa.f||pb2.f!==pb.f)){m.className='bad';m.textContent='Nel 2 contro 2 servono quattro giocatori diversi, due per fazione.';return}
   const alpha=$('gAlpha').checked,margin=GWIN==='d'||alpha?'':$('gMar').value,[mA,mB]=movesFor(GWIN,margin,alpha);
   const old=GEDIT?PARTITE.find(g=>g._id===GEDIT):null,id=GEDIT||('g'+Date.now().toString(36)+rnd(1e6).toString(36));
   const data={tc:isMaster?Math.max(1,parseInt($('gTC').value)||1):(PUB.tc||1),ts:old?old.ts:serverTimestamp(),by:isMaster?'master':ME.pid,
     a:{pid:pa.pid,name:pa.name,f:pa.f},b:{pid:pb.pid,name:pb.name,f:pb.f},win:GWIN,margin,alpha,mission:$('gMis').value.trim(),vpA:numOrNull($('gVA').value),vpB:numOrNull($('gVB').value),mA,mB};
+  if(duo){data.a2={pid:pa2.pid,name:pa2.name,f:pa2.f};data.b2={pid:pb2.pid,name:pb2.name,f:pb2.f}}
   m.textContent='Salvataggio…';
   try{await setDoc(doc(db,'partite',id),data);m.className='ok';m.textContent=GEDIT?'Partita modificata.':'Partita registrata.';resetGForm();setTimeout(()=>{if(m.className==='ok')m.textContent=''},3000)}
   catch(e){m.className='bad';m.textContent='Errore: '+e.message}});
 const gClick=async e=>{const b=e.target.closest('button');if(!b||!isMaster)return;
-  if(b.dataset.gedit){const g=PARTITE.find(x=>x._id===b.dataset.gedit);if(!g)return;GEDIT=g._id;renderGForm();$('gA').value=g.a.pid;renderGForm();$('gB').value=g.b.pid;GWIN=g.win;
+  if(b.dataset.gedit){const g=PARTITE.find(x=>x._id===b.dataset.gedit);if(!g)return;GEDIT=g._id;$('gDuo').checked=!!g.a2;renderGForm();$('gA').value=g.a.pid;renderGForm();$('gB').value=g.b.pid;renderGForm();if(g.a2){$('gA2').value=g.a2.pid;$('gB2').value=g.b2?g.b2.pid:''}GWIN=g.win;
     $('gWin').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.w===g.win));$('gAlpha').checked=!!g.alpha;$('gMar').value=g.margin||'VS';$('gMis').value=g.mission||'';
     $('gVA').value=g.vpA??'';$('gVB').value=g.vpB??'';$('gTC').value=g.tc;$('gFormH').textContent='Modifica partita';$('gSave').textContent='Salva modifiche';$('gCancel').hidden=false;gPreview();$('gForm').scrollIntoView({behavior:'smooth'})}
   if(b.dataset.gdel){if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Sicuro?';setTimeout(()=>{delete b.dataset.sure;b.textContent='Elimina'},4000);return}
